@@ -453,15 +453,6 @@ function sortTracks(list) {
 function groupTracks() { const f = { albums: 'album', artists: 'artist', genres: 'genre' }[V.group.cat]; return sortTracks(S.tracks.filter((t) => t[f] === V.group.name)); }
 
 /* ================= pages ================= */
-function pageHome() {
-  const recent = SMART[1].f(S.tracks).slice(0, 14), most = SMART[0].f(S.tracks).slice(0, 14);
-  const favs = S.tracks.filter((t) => t.fav).slice(0, 20), added = [...S.tracks].sort((a, b) => b.added - a.added).slice(0, 14);
-  let h = `<div class="page"><div class="hello"><div class="grow"><div class="sub">${greeting()}</div><h1>${'Listener'}</h1><div class="sub">${S.tracks.length} songs in your library</div></div></div>`;
-  if (!S.tracks.length) return h + emptyState('Your library is empty', 'Add a folder with your music to get started.', 'Import a folder', 'import-folder') + '</div>';
-  h += `<div class="tiles">${tile('shuffle', 'Shuffle all', 'shuffle-all')}${tile('fav', 'Favorites', 'go-fav')}${tile('trend', 'Most replayed', 'open-pl', 'data-pl="s:most"')}${tile('history', 'Recently played', 'open-pl', 'data-pl="s:recent"')}</div>`;
-  const car = (title, list) => { if (!list.length) return ''; const k = reg(ids(list)); return `<h2>${title}</h2><div class="row">${list.map((t, i) => card(t, k, i)).join('')}</div>`; };
-  return h + car('Recently played', recent) + car('Most played', most) + car('Favorites', favs) + car('Recently added', added) + '</div>';
-}
 function pageLibrary() {
   const cats = [['tracks', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['favorites', 'Favorites'], ['duplicates', 'Duplicates']];
   const cat = S.settings.cat;
@@ -619,12 +610,11 @@ function pageSettings() {
   return '<div class="page">'+header('Settings','Choose a settings section.')+'</div>';
 }
 const PAGES = { home: pageHome, library: pageLibrary, videos: pageVideos, search: pageSearch, playlists: pagePlaylists, playlist: pagePlaylist, studio: pageStudio, stats: pageStats, settings: pageSettings };
-const NAV = [['home', 'Home', 'home'], ['library', 'Library', 'lib'], ['videos', 'Videos', 'play'], ['search', 'Search', 'search'], ['playlists', 'Playlists', 'list'], ['studio', 'Audio Studio', 'eq'], ['stats', 'Stats', 'chart'], ['settings', 'Settings', 'gear']];
 function go(page, arg = null) { V.page = page; V.arg = arg; V.group = null; render(); }
 function render() {
   const m = $('#main'); m.innerHTML = PAGES[V.page](); m.scrollTop = 0;
-  const on = V.page === 'playlist' ? 'playlists' : V.page;
-  $$('#nav [data-page]').forEach((b) => b.classList.toggle('on', b.dataset.page === on));
+  deskSidebar();
+  updateProgress();
   $$('input[type=range]:not(.v)', m).forEach((r) => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%'));
   if (V.page === 'search') { const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
@@ -662,7 +652,7 @@ function controls() {
 function renderBar() {
   const v = Math.round(S.settings.volume * 100);
   $('#bar').innerHTML = `<div class="b-left" data-act="np-open">${cur ? art(cur, 'sm') : '<div class="art sm"><span class="ph">&#9834;</span></div>'}<div class="tmeta"><b>${cur ? esc(cur.title) : 'Nothing playing'}</b><span>${cur ? esc(cur.artist) : 'Pick a song to start'}</span></div></div>
-<div class="b-mid"><div class="ctl">${controls()}</div><div class="seekrow"><span class="tcur">0:00</span><input class="seekin" type="range" min="0" max="1000" value="0"><span class="tdur">0:00</span></div></div>
+<div class="b-mid"><div class="desk-transport compact">${deskTransport()}</div><div class="seekrow"><span class="tcur">0:00</span><input class="seekin" type="range" min="0" max="1000" value="0"><span class="tdur">0:00</span></div></div>
 <div class="b-right"><button class="icon" data-act="queue-toggle" title="Queue">${svg('list', 22)}</button><button class="icon" data-act="mute" title="Mute">${svg(muted || v === 0 ? 'mute' : 'vol', 22)}</button><input id="vol" type="range" min="0" max="100" value="${v}" style="--p:${v}%"><button class="icon" data-act="np-open" title="Now playing">${svg('up', 22)}</button></div>`;
 }
 function renderNP() {
@@ -670,10 +660,16 @@ function renderNP() {
   np.innerHTML = `<div class="bgimg" style="${cur.cover ? `background-image:url(nyxen://cover/${cur.id})` : ''}"></div><div class="wrap"><button class="icon close big" data-act="np-close">${svg('down', 28)}</button><div class="npart">${art(cur, 'xl')}</div><h1>${esc(cur.title)}</h1><div class="sub">${esc(cur.artist)} &middot; ${esc(cur.album)}</div><div class="sub" style="color:var(--accent)">${playsText(cur.plays)}</div><canvas class="viz" id="viz1" style="max-width:640px"></canvas><div class="seekrow"><span class="tcur">0:00</span><input class="seekin" type="range" min="0" max="1000" value="0"><span class="tdur">0:00</span></div><div class="npctl">${controls()}<button class="icon" data-act="lyrics" title="Lyrics">LYR</button><button class="icon" data-act="edit-track" title="Edit song info">${svg('more', 22)}</button><button class="icon" data-act="queue-toggle">${svg('list', 22)}</button></div></div>`;
 }
 function updatePlayerUI() {
+  if ($('.desk-stage')) {
+    $('.desk-stage').innerHTML = deskStage();
+    $('.desk-transport').innerHTML = deskTransport();
+    $('.desk-tools [data-act="lyrics"]').disabled = !cur;
+  }
   renderBar(); if (!$('#np').classList.contains('off')) renderNP();
   document.title = cur ? `${cur.title} · NyxenPlayer` : 'NyxenPlayer'; updateProgress();
 }
 function renderQueue() {
+  if ($('.desk-queue')) $('.desk-queue').innerHTML = deskQueue();
   const q = $('#queue'); if (q.classList.contains('off')) return;
   q.innerHTML = `<div class="split"><h2 class="grow" style="margin:0">Queue</h2><button class="icon" data-act="queue-toggle">${svg('close', 22)}</button></div><div class="sub" style="margin-bottom:10px">${Q.ids.length} songs &middot; ${MODE_NAME[S.settings.mode]}</div><div class="sub queue-hint">Drag the grip to reorder, or use the arrow controls.</div>` +
     Q.ids.map((id, i) => { const t = track(id); return t ? `<div class="trow queue-item ${i === Q.i ? 'cur' : ''}" data-act="q-jump" data-id="${t.id}" data-i="${i}"><span class="queue-grip" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">⠿</span>${art(t, 'sm')}<div class="tmeta"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div><button class="icon queue-move" data-act="q-up" data-i="${i}" title="Move up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon queue-move" data-act="q-down" data-i="${i}" title="Move down" aria-label="Move down" ${i === Q.ids.length - 1 ? 'disabled' : ''}>↓</button><button class="icon" data-act="q-rm" data-i="${i}" title="Remove from queue">${svg('close', 18)}</button></div>` : ''; }).join('');
@@ -1004,6 +1000,12 @@ function closeOverlays() { $('#np').classList.add('off'); $('#queue').classList.
 
 /* ================= actions (click delegation) ================= */
 const ACT = {
+  browse: (d) => { S.settings.cat = d.cat; save(); go('library'); },
+  'desk-reverb': () => { go('studio'); $('#rvmix')?.focus(); },
+  'desk-play': () => { if (cur) toggle(); else if (S.tracks.length) playIds(ids(S.tracks)); else ACT['import-files'](); },
+  'desk-shuffle': () => setMode(S.settings.mode === 'shuffle' ? 'order' : 'shuffle'),
+  'desk-repeat': () => setMode(({ all: 'one', one: 'order' })[S.settings.mode] || 'all'),
+  'desk-viz': () => { spectrumVisible = !spectrumVisible; $('#viz2').hidden = !spectrumVisible; $('.desk-tools [data-act="desk-viz"]').setAttribute('aria-pressed', String(spectrumVisible)); },
   nav: (d) => go(d.page),
   'settings-page': (d) => { V.arg = d.key || 'overview'; render(); },
   play: (d) => { const l = CTX.get(+d.ctx); if (l) playIds(l, +d.i); },
@@ -1370,6 +1372,7 @@ window.addEventListener('blur', () => {
   if (activeSeek) { commitSeek(activeSeek); activeSeek = null; }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); go('search'); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   if (e.key === 'Escape') { if (!$('#video-player').classList.contains('off')) closeVideoPlayer(); closeOverlays(); return; }
   if (e.target.closest && e.target.closest('button, a, #nyxen-video, [contenteditable="true"]')) return;
@@ -1390,7 +1393,6 @@ async function boot() {
   (S.customThemes||[]).forEach(t=>{if(t&&t.n&&t.a&&Array.isArray(t.g)&&!THEMES.some(x=>x.n===t.n&&x.a===t.a))THEMES.push(t);});
   Object.assign(EQ_PRESETS,S.customEq||{});
   initAudio(); audio.playbackRate = S.settings.speed || 1; initVideoPlayer(); applyTheme(); applyWallpaper(); applyCustomFont(); syncKeepAwake();
-  $('#nav').innerHTML = NAV.map(([p, n, ic]) => `<button class="navb" data-act="nav" data-page="${p}">${svg(ic, 22)}<span>${n}</span></button>`).join('');
   window.nyxen.onScanProgress((p) => { $('#sidefoot').textContent = `Scanning ${p.done} / ${p.total}...`; });
   window.nyxen.onDuplicateProgress((p) => {
     V.hashScanProgress = p;
