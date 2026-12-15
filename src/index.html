@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' nyxen: data: blob:; media-src nyxen: blob:; font-src 'self' nyxen: data:; connect-src nyxen:; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="desktop.css">
 </head>
 <body>
   <div id="bg">
@@ -19,13 +20,14 @@
     <aside id="side">
       <div class="brand">
         <img src="logo.png" alt="">
-        <span>NYXEN</span>
+        <strong>Nyxen Player<small>Media Player</small></strong>
       </div>
       <nav id="nav"></nav>
+      <div class="desk-settings"><button class="navb" data-act="nav" data-page="settings">⚙ Settings</button><button data-act="nav" data-page="stats">Listening stats</button></div>
       <div class="sidefoot" id="sidefoot"></div>
     </aside>
 
-    <main id="main"></main>
+    <div class="desk-work"><header class="desk-top"><button data-act="nav" data-page="search">⌕ <span>Search for tracks, albums, artists…</span><kbd>Ctrl + K</kbd></button></header><main id="main"></main></div>
   </div>
 
   <footer id="bar"></footer>
@@ -60,6 +62,7 @@
   <div id="toast"></div>
 
   <script src="queue-utils.js"></script>
+  <script src="desktop.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
