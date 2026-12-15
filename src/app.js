@@ -269,6 +269,7 @@ function playIds(list, i = 0) {
 function loadCurrent(autoplay) {
   const t = track(Q.ids[Q.i]); if (!t) return;
   clearTimeout(errorSkipTimer); errorSkipTimer = 0;
+  resumePos = 0;
   cur = t; counted = touched = false;
   audio.playbackRate = S.settings.speed || 1;
   audio.src = fileUrl(t.path);
@@ -323,6 +324,7 @@ function setMode(m) {
   const was = S.settings.mode; S.settings.mode = m;
   if (m === 'shuffle' && was !== 'shuffle' && Q.ids.length) shuffleQueue();
   if (was === 'shuffle' && m !== 'shuffle') unshuffleQueue();
+  S.savedQueue = Q.ids.slice(); S.savedQueueIndex = Q.i;
   save(); updatePlayerUI(); renderQueue();
 }
 const MODES = ['all', 'one', 'order', 'shuffle'];
@@ -624,7 +626,7 @@ function updateProgress() {
   const d = mediaDuration();
   const t = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
   const safeTime = d ? clamp(t, 0, d) : 0;
-  $$('.tcur').forEach((el) => { el.textContent = fmt(safeTime); });
+  if (!seeking) $$('.tcur').forEach((el) => { el.textContent = fmt(safeTime); });
   $$('.tdur').forEach((el) => { el.textContent = fmt(d); });
   if (!seeking) {
     $$('.seekin').forEach((el) => {
@@ -681,11 +683,11 @@ function vizLoop() {
   const c = !$('#np').classList.contains('off') ? $('#viz1') : $('#viz2'); if (!c) return;
   if (audio.paused) { if (idle++ > 90) return; } else idle = 0;
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
-  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   nodes.an.getByteFrequencyData(vdata);
   if (Date.now() - vizAccentT > 500) { vizAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || vizAccent; vizAccentT = Date.now(); }
-  const n = 48, gap = 4, bw = (w - gap * (n - 1)) / n; g.fillStyle = vizAccent;
+  const n = Math.min(48, Math.max(1, Math.floor((w + 4) / 5))), gap = 4, bw = (w - gap * (n - 1)) / n; g.fillStyle = vizAccent;
   for (let i = 0; i < n; i++) { const v = vdata[1 + Math.floor(Math.pow(i / n, 1.5) * 120)] / 255, bh = Math.max(3, v * h); g.globalAlpha = 0.55 + v * 0.45; g.beginPath(); g.roundRect(i * (bw + gap), h - bh, bw, bh, bw / 2); g.fill(); }
   g.globalAlpha = 1;
 }
@@ -1132,7 +1134,7 @@ const ACT = {
     if (Q.orig) { const oi = Q.orig.indexOf(removedId); if (oi >= 0) Q.orig.splice(oi, 1); }
     if (i < Q.i) Q.i--;
     else if (i === Q.i) {
-      if (Q.ids.length) { Q.i = Math.min(Q.i, Q.ids.length - 1); loadCurrent(true); }
+      if (Q.ids.length) { Q.i = Math.min(Q.i, Q.ids.length - 1); loadCurrent(!audio.paused); }
       else {
         Q.i = -1; cur = null; counted = touched = false; resumePos = 0;
         S.last = { id: null, pos: 0 };
